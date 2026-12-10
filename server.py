@@ -341,6 +341,11 @@ def build(out):
     if _cache.get("ai"):  # published so the next build can reuse it (AI_CACHE_URL)
         ai.save_cache(_cache["ai"], os.path.join(out, "ai.json"))
     shutil.copy(os.path.join(ROOT, "index.html"), os.path.join(out, "index.html"))
+    write_voting_config(
+        os.path.join(out, "supabase-config.js"),
+        os.environ.get("SUPABASE_URL"),
+        os.environ.get("SUPABASE_ANON_KEY"),
+    )
     for r in data["restaurants"]:
         print(f"{r['name']}: {len(r['days'])} days, {len(r['weekImages'])} images"
               + (" (read by AI)" if r.get("aiExtracted") else "")
@@ -349,6 +354,17 @@ def build(out):
         st = data["ai"]
         print(f"AI: {st['calls']} calls ({', '.join(st['models']) or '-'}), {st['cached']} cached"
               + "".join(f"\n  AI error: {e}" for e in st["errors"]))
+
+
+def write_voting_config(path, url=None, anon_key=None):
+    """Write public Supabase runtime config; never accept a service-role key."""
+    if bool(url) != bool(anon_key):
+        raise ValueError("SUPABASE_URL and SUPABASE_ANON_KEY must be configured together")
+    config = {"url": url, "anonKey": anon_key} if url and anon_key else {}
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("window.LUNCH_VOTING_CONFIG = ")
+        json.dump(config, f, ensure_ascii=False)
+        f.write(";\n")
 
 
 class Handler(BaseHTTPRequestHandler):

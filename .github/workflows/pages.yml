@@ -33,6 +33,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # AI results of the previous deployment, so each dish/image is sent to the model only once
           AI_CACHE_URL: ${{ steps.pages.outputs.base_url }}/ai.json
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: python3 server.py --build _site
       - uses: actions/upload-pages-artifact@v5
         with:

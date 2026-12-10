@@ -1,0 +1,1 @@
+window.LUNCH_VOTING_CONFIG = {};
