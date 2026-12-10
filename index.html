@@ -31,26 +31,6 @@
   #week-plan .plan-choice > span { min-width:0; overflow-wrap:anywhere; }
   #week-plan .plan-day .none { color:var(--muted); }
   #week-plan .remove { flex:none; border:1px solid #ddd; border-radius:6px; background:#fff; cursor:pointer; padding:2px 5px; font-size:11px; }
-  #group-voting { padding:12px; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 8px rgba(34,24,16,.04); }
-  #group-voting h2 { margin:0 0 8px; font-size:16px; }
-  #group-voting .group-controls { display:grid; gap:8px; }
-  #group-voting input[type=text] { width:100%; padding:7px 9px; border:1px solid #ddd; border-radius:8px; font:inherit; }
-  #group-voting button { border:1px solid #ddd; background:#fff; border-radius:8px; padding:7px 10px; cursor:pointer; font:inherit; }
-  #group-voting button:disabled { opacity:.55; cursor:not-allowed; }
-  #group-voting .group-actions { display:flex; flex-wrap:wrap; gap:6px; }
-  #group-voting .group-status { min-height:1em; margin:4px 0; font-size:12px; color:var(--muted); }
-  #group-voting .group-status.err { color:#c92a2a; background:#ffe3e3; padding:8px; border-radius:8px; }
-  #group-voting .group-option { display:grid; grid-template-columns:20px minmax(0, 1fr) auto; gap:8px; align-items:start; padding:8px 2px; border-top:1px solid #f1f3f5; font-size:13px; }
-  #group-voting .group-option label { cursor:pointer; }
-  #group-voting .group-count { color:var(--muted); white-space:nowrap; }
-  #group-voting .group-results { margin-top:8px; }
-  #group-voting .group-result { margin:8px 0; font-size:13px; }
-  #group-voting .group-result-label { display:flex; justify-content:space-between; gap:8px; }
-  #group-voting .group-bar { height:6px; margin-top:4px; background:#f1f3f5; border-radius:5px; overflow:hidden; }
-  #group-voting .group-bar span { display:block; height:100%; background:var(--accent); }
-  #group-voting .group-link { display:flex; gap:6px; margin-top:8px; }
-  #group-voting .group-link input { min-width:0; flex:1; font-size:12px; }
-  #group-voting .group-note { margin:0; font-size:12px; color:var(--muted); }
   .restaurants-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; }
   .restaurants-toolbar h2 { margin:0; font-size:17px; }
   .rail-controls { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
@@ -116,21 +96,6 @@
   <aside class="dashboard-sidebar">
     <div id="pick"></div>
     <section id="week-plan" aria-label="Týždenný plán obedov"></section>
-    <section id="group-voting" aria-label="Skupinové hlasovanie">
-      <h2>👥 Hlasovanie na obed</h2>
-      <p class="group-status" id="group-status" aria-live="polite">Kontrolujem nastavenie hlasovania…</p>
-      <div class="group-controls" id="group-controls" hidden>
-        <div class="group-actions">
-          <button type="button" id="group-sign-in">Prihlásiť cez GitHub</button>
-          <button type="button" id="group-sign-out" hidden>Odhlásiť</button>
-        </div>
-        <p class="group-note" id="group-owner-note"></p>
-        <input type="text" id="group-title" maxlength="120" placeholder="Názov hlasovania">
-        <p class="group-note" id="group-options-note"></p>
-        <button type="button" id="group-create" disabled>Vytvoriť hlasovanie z dnešného menu</button>
-      </div>
-      <div id="group-poll"></div>
-    </section>
     <div id="ai"></div>
   </aside>
   <section class="restaurants" aria-labelledby="restaurants-title">
@@ -139,7 +104,6 @@
   </section>
 </div>
 
-<script src="supabase-config.js"></script>
 <script>
 const DAY_NAMES = ["Pondelok","Utorok","Streda","Štvrtok","Piatok","Sobota","Nedeľa"];
 const $ = s => document.querySelector(s);
@@ -148,7 +112,6 @@ const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 const todayIdx = (new Date().getDay() + 6) % 7;
 let data = null;
 let day = todayIdx > 4 ? 4 : todayIdx;
-const groupVoting = {client: null, user: null, isAdmin: false, poll: null, options: [], results: [], ready: false, refreshTimer: null};
 
 function dateOfWeekday(i) {
   const d = dateForWeekday(i);
@@ -259,7 +222,6 @@ function render() {
   if (pick) $("#pick").innerHTML = `⭐ Tvoj výber na ${DAY_NAMES[day].toLowerCase()}: <b>${esc(pick.name)}</b> — ${esc(pick.restaurant)} ${pick.price ? "· " + esc(pick.price) : ""}`;
   const best = new Map(data.restaurants.map(r => [r.id, bestOf(r.days[day]?.items)]));
   renderAi(best, pick);
-  renderGroupOptions();
 
   $("#list").innerHTML = data.restaurants.map(r => {
     const d = r.days[day];
@@ -311,247 +273,11 @@ async function load(refresh) {
   }
 }
 
-function groupOptionsForDay() {
-  const options = [];
-  const seen = new Set();
-  for (const restaurant of data?.restaurants || []) {
-    for (const it of restaurant.days[day]?.items || []) {
-      const id = pickId(restaurant, it);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      options.push({id, restaurant: restaurant.name, name: it.name, price: it.price || ""});
-    }
-  }
-  return options;
-}
-
-function renderGroupOptions() {
-  groupVoting.options = groupOptionsForDay();
-  const note = $("#group-options-note");
-  if (!note) return;
-  note.textContent = `${DAY_NAMES[day]}: ${groupVoting.options.length} jedál z dostupných menu.`;
-  $("#group-create").disabled = !groupVoting.isAdmin || groupVoting.options.length < 2;
-  $("#group-title").value ||= `Spoločný obed – ${DAY_NAMES[day]} ${dateOfWeekday(day)}`;
-}
-
-function groupStatus(message, error = false) {
-  const status = $("#group-status");
-  status.textContent = message;
-  status.className = "group-status" + (error ? " err" : "");
-}
-
-function renderGroupAuth() {
-  const controls = $("#group-controls");
-  const signIn = $("#group-sign-in");
-  const signOut = $("#group-sign-out");
-  if (!groupVoting.ready) {
-    controls.hidden = true;
-    return;
-  }
-  controls.hidden = false;
-  signIn.hidden = !!groupVoting.user;
-  signOut.hidden = !groupVoting.user;
-  $("#group-owner-note").textContent = groupVoting.user && groupVoting.isAdmin
-    ? `Prihlásený správca: ${groupVoting.user.email || groupVoting.user.user_metadata?.user_name || "GitHub účet"}. Hlasovať môže každý bez účtu.`
-    : groupVoting.user
-      ? "Tento účet ešte nie je autorizovaný správca. Hlasovať môže každý bez účtu."
-    : "Prihlás sa cez GitHub ako správca; hlasujúci účet nepotrebujú.";
-  renderGroupOptions();
-}
-
-function loadSupabaseScript() {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
-    script.onload = resolve;
-    script.onerror = () => reject(new Error("Nepodarilo sa načítať Supabase klienta."));
-    document.head.append(script);
-  });
-}
-
-async function initGroupVoting() {
-  const config = window.LUNCH_VOTING_CONFIG || {};
-  if (!config.url || !config.anonKey) {
-    groupStatus("Skupinové hlasovanie nie je nakonfigurované; menu môžete používať ďalej.");
-    return;
-  }
-  try {
-    await loadSupabaseScript();
-    groupVoting.client = window.supabase.createClient(config.url, config.anonKey);
-    const {data: sessionData, error} = await groupVoting.client.auth.getSession();
-    if (error) throw error;
-    groupVoting.user = sessionData.session?.user || null;
-    groupVoting.ready = true;
-    if (groupVoting.user) await refreshGroupAdmin();
-    renderGroupAuth();
-    groupStatus("Hlasovanie je pripravené.");
-    groupVoting.client.auth.onAuthStateChange((_event, session) => {
-      groupVoting.user = session?.user || null;
-      groupVoting.isAdmin = false;
-      if (groupVoting.user) {
-        refreshGroupAdmin().catch(error => groupStatus(`Overenie správcu zlyhalo: ${error.message}`, true));
-      } else {
-        renderGroupAuth();
-      }
-    });
-    const pollId = new URLSearchParams(location.search).get("poll");
-    if (pollId) await loadGroupPoll(pollId);
-  } catch (error) {
-    groupStatus(`Hlasovanie sa nepodarilo spustiť: ${error.message}`, true);
-  }
-}
-
-async function refreshGroupAdmin() {
-  const {data: isAdmin, error} = await groupVoting.client.rpc("is_lunch_poll_admin");
-  if (error) throw error;
-  groupVoting.isAdmin = isAdmin === true;
-  renderGroupAuth();
-}
-
-function voterId() {
-  let id = localStorage.getItem("lunch-voter-id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("lunch-voter-id", id);
-  }
-  return id;
-}
-
-async function signInForPoll() {
-  try {
-    const {error} = await groupVoting.client.auth.signInWithOAuth({
-      provider: "github",
-      options: {redirectTo: `${location.origin}${location.pathname}${location.search}`}
-    });
-    if (error) groupStatus(`Prihlásenie zlyhalo: ${error.message}`, true);
-  } catch (error) {
-    groupStatus(`Prihlásenie zlyhalo: ${error.message}`, true);
-  }
-}
-
-async function createGroupPoll() {
-  const options = groupVoting.options;
-  if (!groupVoting.isAdmin || options.length < 2) return;
-  const title = $("#group-title").value.trim();
-  if (!title) {
-    groupStatus("Zadajte názov hlasovania.", true);
-    return;
-  }
-  $("#group-create").disabled = true;
-  groupStatus("Vytváram hlasovanie…");
-  try {
-    const {data: poll, error} = await groupVoting.client.from("lunch_polls").insert({
-      title, lunch_date: isoDateOfWeekday(day), options, created_by: groupVoting.user.id
-    }).select("id,title,lunch_date,options,created_at").single();
-    if (error) throw error;
-    const url = new URL(location.href);
-    url.searchParams.set("poll", poll.id);
-    history.pushState({}, "", url);
-    await loadGroupPoll(poll.id);
-    groupStatus("Hlasovanie vytvorené a pripravené na zdieľanie.");
-  } catch (error) {
-    groupStatus(`Hlasovanie sa nepodarilo vytvoriť: ${error.message}`, true);
-  } finally {
-    renderGroupOptions();
-  }
-}
-
-async function loadGroupPoll(id) {
-  const {data: poll, error} = await groupVoting.client.from("lunch_polls")
-    .select("id,title,lunch_date,options,created_at").eq("id", id).single();
-  if (error) throw error;
-  if (!Array.isArray(poll.options) || !poll.options.length) {
-    throw new Error("Hlasovanie neobsahuje žiadne jedlá.");
-  }
-  groupVoting.poll = poll;
-  await refreshGroupResults();
-  if (groupVoting.refreshTimer) clearInterval(groupVoting.refreshTimer);
-  groupVoting.refreshTimer = setInterval(() => {
-    refreshGroupResults().catch(error => groupStatus(`Výsledky sa nepodarilo obnoviť: ${error.message}`, true));
-  }, 15000);
-  groupStatus("Hlasovanie načítané. Výsledky sa obnovujú každých 15 sekúnd.");
-}
-
-async function refreshGroupResults() {
-  const {data: results, error} = await groupVoting.client.rpc("get_lunch_poll_results", {
-    poll_id_input: groupVoting.poll.id,
-    voter_id_input: voterId()
-  });
-  if (error) throw error;
-  groupVoting.results = results || [];
-  renderGroupPoll();
-}
-
-function renderGroupPoll() {
-  const poll = groupVoting.poll;
-  if (!poll) return;
-  const counts = new Map(groupVoting.results.map(result => [result.option_id, result]));
-  const total = groupVoting.results.reduce((sum, result) => sum + Number(result.vote_count), 0);
-  const selected = groupVoting.results.find(result => result.voted_by_me)?.option_id;
-  const shareUrl = new URL(location.href);
-  shareUrl.searchParams.set("poll", poll.id);
-  $("#group-poll").innerHTML = `<h3>${esc(poll.title)}</h3>
-    <p class="group-note">Obed ${esc(poll.lunch_date)} · ${total} ${total === 1 ? "hlas" : "hlasov"}</p>
-    <form id="group-vote-form">
-      ${poll.options.map((option, index) => {
-        const result = counts.get(option.id), count = Number(result?.vote_count || 0);
-        const percent = total ? Math.round(count / total * 100) : 0;
-        const label = `${option.name} — ${option.restaurant}${option.price ? " · " + option.price : ""}`;
-        return `<div class="group-option">
-          <input type="radio" name="group-vote" id="group-vote-${index}" value="${esc(option.id)}"${selected === option.id ? " checked" : ""}>
-          <label for="group-vote-${index}">${esc(label)}</label>
-          <span class="group-count">${count}</span>
-          <div class="group-bar" style="grid-column:2/-1"><span style="width:${percent}%"></span></div>
-        </div>`;
-      }).join("")}
-      <button type="submit">Hlasovať / zmeniť hlas</button>
-    </form>
-    <div class="group-link"><input id="group-share-url" type="text" readonly value="${esc(shareUrl.href)}" aria-label="Odkaz na hlasovanie"><button type="button" id="group-copy-link">Kopírovať odkaz</button></div>`;
-}
-
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { day = +b.dataset.d; render(); } });
 $("#q").addEventListener("input", render);
 $("#refresh").addEventListener("click", () => load(true));
 $("#scroll-left").addEventListener("click", () => $("#list").scrollBy({left: -420, behavior: "smooth"}));
 $("#scroll-right").addEventListener("click", () => $("#list").scrollBy({left: 420, behavior: "smooth"}));
-$("#group-sign-in").addEventListener("click", signInForPoll);
-$("#group-sign-out").addEventListener("click", async () => {
-  const {error} = await groupVoting.client.auth.signOut();
-  if (error) groupStatus(`Odhlásenie zlyhalo: ${error.message}`, true);
-});
-$("#group-create").addEventListener("click", createGroupPoll);
-$("#group-poll").addEventListener("submit", async e => {
-  if (e.target.id !== "group-vote-form") return;
-  e.preventDefault();
-  const selected = e.target.querySelector('input[name="group-vote"]:checked');
-  if (!selected) {
-    groupStatus("Vyberte jedlo, za ktoré chcete hlasovať.", true);
-    return;
-  }
-  groupStatus("Ukladám hlas…");
-  try {
-    const {error} = await groupVoting.client.rpc("cast_lunch_poll_vote", {
-      poll_id_input: groupVoting.poll.id,
-      option_id_input: selected.value,
-      voter_id_input: voterId()
-    });
-    if (error) throw error;
-    groupStatus("Hlas bol uložený.");
-    await refreshGroupResults();
-  } catch (error) {
-    groupStatus(`Hlas sa nepodarilo uložiť: ${error.message}`, true);
-  }
-});
-$("#group-poll").addEventListener("click", async e => {
-  if (e.target.id !== "group-copy-link") return;
-  try {
-    await navigator.clipboard.writeText($("#group-share-url").value);
-    groupStatus("Odkaz bol skopírovaný.");
-  } catch (error) {
-    $("#group-share-url").select();
-    groupStatus("Odkaz označený — skopírujte ho.");
-  }
-});
 document.addEventListener("click", e => {
   const remove = e.target.closest("[data-remove-day]");
   if (remove) {
@@ -566,7 +292,6 @@ document.addEventListener("click", e => {
   if (cur?.id === p.id) localStorage.removeItem(pickKey(day)); else localStorage.setItem(pickKey(day), JSON.stringify(p));
   render();
 });
-initGroupVoting();
 load(false);
 </script>
 </body>

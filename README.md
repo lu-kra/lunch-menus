@@ -27,23 +27,6 @@ Python 3 only, no dependencies. The server scrapes the sites (cached for 20 minu
 - Click a dish to mark it as your pick for that day (saved in the browser); the weekly plan summarizes Mon–Fri and remains separate across weeks.
 - A yellow warning appears when a restaurant hasn't published the current week's menu yet.
 - **💪 AI tip pre fitness** – the healthiest dish of each restaurant for a gym-goer (see below).
-- **👥 Hlasovanie na obed** – an authorized site admin can create a shareable poll from that day's parsed menu; anyone with the link can vote or change their vote without an account.
-
-## Group lunch voting (Supabase)
-
-The voting feature is optional. The menu continues to work normally if Supabase isn't configured.
-
-1. Create a Supabase project. In **Authentication → Providers**, enable GitHub and configure a GitHub OAuth App using the callback URL shown by Supabase. Set the Supabase site URL and redirect allowlist to `https://lu-kra.github.io/lunch-menus/`.
-2. In the Supabase SQL Editor, run [`supabase/schema.sql`](supabase/schema.sql).
-3. Add repository Actions secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the project's public anon/publishable key), then redeploy the Pages workflow. The workflow writes these values into `supabase-config.js` at build time. Never use or publish a `service_role` or other secret key in this browser app.
-4. Sign in to the deployed page once using **Prihlásiť cez GitHub**. In the Supabase SQL Editor, add your signed-in account as the poll admin, replacing the UUID with your user ID from **Authentication → Users**:
-
-   ```sql
-   insert into public.lunch_poll_admins (user_id)
-   values ('YOUR-SUPABASE-AUTH-USER-UUID');
-   ```
-
-After setup, sign in as the configured admin and create a poll. The link can be shared with the group; voters choose one meal and can change their vote from the same browser. Each browser stores a random voter ID locally. Results are returned through a database function and voter IDs are not exposed in the page.
 
 ## Hosting (GitHub Pages)
 

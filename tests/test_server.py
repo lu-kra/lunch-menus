@@ -1,33 +1,6 @@
-import os
-import tempfile
 import unittest
 
 import server
-
-
-class VotingConfigTests(unittest.TestCase):
-    def test_missing_supabase_config_disables_voting(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "supabase-config.js")
-            server.write_voting_config(path)
-            with open(path, encoding="utf-8") as f:
-                self.assertEqual(f.read(), "window.LUNCH_VOTING_CONFIG = {};\n")
-
-    def test_public_supabase_config_is_json_encoded(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "supabase-config.js")
-            server.write_voting_config(path, 'https://example.supabase.co/"', "public-key")
-            with open(path, encoding="utf-8") as f:
-                config = f.read()
-            self.assertIn('"url": "https://example.supabase.co/\\""', config)
-            self.assertIn('"anonKey": "public-key"', config)
-            self.assertNotIn("service_role", config)
-
-    def test_partial_supabase_config_is_rejected(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "supabase-config.js")
-            with self.assertRaisesRegex(ValueError, "must be configured together"):
-                server.write_voting_config(path, "https://example.supabase.co")
 
 
 class WordPressMenuParserTests(unittest.TestCase):
