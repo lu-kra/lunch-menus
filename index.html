@@ -17,8 +17,8 @@
   input[type=search] { padding:7px 10px; border:1px solid #ddd; border-radius:8px; min-width:200px; font-size:14px; }
   .spacer { flex:1; }
   .meta { font-size:12px; color:var(--muted); }
-  #refresh { border:1px solid #ddd; background:#fff; border-radius:8px; padding:6px 10px; cursor:pointer; }
-  #refresh:disabled { cursor:wait; opacity:.6; }
+  .refresh-control { display:inline-block; border:1px solid #ddd; background:#fff; color:var(--ink); border-radius:8px; padding:6px 10px; cursor:pointer; font:inherit; text-decoration:none; }
+  .refresh-control:disabled { cursor:wait; opacity:.6; }
   .refresh-info { flex-basis:100%; font-size:12px; color:var(--muted); }
   .dashboard { display:grid; grid-template-columns:minmax(336px, 408px) minmax(0, 1fr); gap:20px; align-items:start; padding:18px 20px 32px; }
   .dashboard-sidebar { display:grid; gap:12px; min-width:0; }
@@ -92,8 +92,9 @@
   <input type="search" id="q" placeholder="Hľadať jedlo… (napr. rezeň, kurac)">
   <span class="spacer"></span>
   <span class="meta" id="meta"></span>
-  <button id="refresh" disabled>⟳ Obnoviť</button>
-  <div class="refresh-info"><span id="refresh-status" role="status"></span> <a id="refresh-workflow" href="https://github.com/lu-kra/lunch-menus/actions/workflows/pages.yml" target="_blank" rel="noopener" hidden>Spustiť aktualizáciu na GitHube</a></div>
+  <button id="refresh" class="refresh-control" disabled>⟳ Aktualizovať menu</button>
+  <a id="refresh-link" class="refresh-control" href="https://github.com/lu-kra/lunch-menus/actions/workflows/pages.yml" target="_blank" rel="noopener" hidden>⟳ Aktualizovať menu</a>
+  <span class="refresh-info" id="refresh-status" role="status" hidden></span>
 </header>
 <div class="dashboard">
   <aside class="dashboard-sidebar">
@@ -266,6 +267,7 @@ async function load(refresh) {
   if (button.dataset.loading) return;
   button.dataset.loading = "1";
   button.disabled = true;
+  status.hidden = false;
   status.textContent = "Načítavam…";
   try {
     const force = refresh && data && !data.static;
@@ -277,18 +279,19 @@ async function load(refresh) {
     }
     data = next;
     imageVersion = Date.now().toString();
-    button.textContent = data.static ? "⟳ Načítať publikované menu" : "⟳ Obnoviť z webov";
-    button.title = data.static ? "Načítať poslednú publikovanú verziu" : "Znovu načítať menu z webov reštaurácií";
-    $("#refresh-workflow").hidden = !data.static;
+    button.hidden = data.static;
+    button.textContent = "⟳ Aktualizovať menu";
+    button.title = "Znovu načítať menu z webov reštaurácií";
+    $("#refresh-link").hidden = !data.static;
     const f = new Date(data.fetchedAt);
     $("#meta").textContent = "Zdroje skontrolované " + (f.toDateString() === new Date().toDateString() ? "" : f.toLocaleDateString("sk-SK") + " ")
       + f.toLocaleTimeString("sk-SK", {hour: "2-digit", minute: "2-digit"});
     render();
-    status.textContent = data.static
-      ? "Načítaná posledná publikovaná verzia. Nové menu sa získava automaticky; tlačidlo nespustí kontrolu reštaurácií."
-      : (refresh ? "Zdroje boli znovu skontrolované." : "");
+    status.textContent = refresh && !data.static ? "Zdroje boli znovu skontrolované." : "";
+    status.hidden = !status.textContent;
   } catch (e) {
     status.textContent = `Nepodarilo sa načítať menu: ${e.message}`;
+    status.hidden = false;
     if (!data) $("#list").innerHTML = `<div class="err">Chyba pri načítaní: ${esc(e.message)}</div>`;
   } finally {
     delete button.dataset.loading;

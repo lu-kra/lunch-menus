@@ -26,10 +26,9 @@ Python 3 only, no dependencies. The server scrapes the sites (cached for 20 minu
 - Liptov 1713's permanent offer is shown alongside the daily menu.
 - Click a dish to mark it as your pick for that day (saved in the browser); the weekly plan summarizes Mon–Fri and remains separate across weeks.
 - A yellow warning appears when a restaurant hasn't published the current week's menu yet.
-- The timestamp shows when restaurant sources were last checked. On GitHub Pages, **⟳ Načítať
-  publikované menu** reloads the latest published data; it does not start a new scrape. The link
-  beside it opens the workflow, where someone with permission can select **Run workflow** to
-  scrape and deploy a new version. Sign in to GitHub first; deployment may take several minutes.
+- The timestamp shows when restaurant sources were last checked. On GitHub Pages, **⟳ Aktualizovať
+  menu** opens the GitHub Actions workflow. Select **Run workflow** there to scrape and deploy a
+  new version. Sign in to GitHub first; deployment may take several minutes.
 - **💪 AI tip pre fitness** – the healthiest dish of each restaurant for a gym-goer (see below).
 
 ## Hosting (GitHub Pages)

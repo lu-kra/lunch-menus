@@ -37,16 +37,16 @@ const payload = isStatic => ({
 const ok = data => ({ok: true, json: async () => data});
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test("static refresh reloads published data without requesting a scrape", async () => {
+test("static refresh control links to the GitHub workflow", async () => {
   const app = setup([ok(payload(true)), ok(payload(true))]);
   await settle();
-  assert.match(app.element("#refresh-status").textContent, /nespustí kontrolu/);
-  assert.equal(app.element("#refresh-workflow").hidden, false);
+  assert.equal(app.element("#refresh").hidden, true);
+  assert.equal(app.element("#refresh-link").hidden, false);
+  assert.match(html, /id="refresh-link"[^>]+href="https:\/\/github\.com\/lu-kra\/lunch-menus\/actions\/workflows\/pages\.yml"[^>]*>⟳ Aktualizovať menu/);
+  assert.equal(app.element("#refresh-status").textContent, "");
+  assert.equal(app.element("#refresh-status").hidden, true);
   assert.match(app.element("#meta").textContent, /Zdroje skontrolované/);
-  await vm.runInContext("load(true)", app.context);
-  assert.match(app.requests[1].url, /^menus\.json\?t=/);
-  assert.equal(app.requests[1].options.cache, "no-store");
-  assert.match(app.element("#refresh").textContent, /publikované menu/);
+  assert.equal(app.requests.length, 1);
 });
 
 test("dynamic refresh requests a source scrape", async () => {
@@ -54,7 +54,7 @@ test("dynamic refresh requests a source scrape", async () => {
   await settle();
   await vm.runInContext("load(true)", app.context);
   assert.equal(app.requests[1].url, "menus.json?refresh=1");
-  assert.equal(app.element("#refresh-workflow").hidden, true);
+  assert.equal(app.element("#refresh-link").hidden, true);
   assert.match(app.element("#refresh-status").textContent, /znovu skontrolované/);
 });
 
