@@ -19,6 +19,8 @@
   .meta { font-size:12px; color:var(--muted); }
   .refresh-control { display:inline-block; border:1px solid #ddd; background:#fff; color:var(--ink); border-radius:8px; padding:6px 10px; cursor:pointer; font:inherit; text-decoration:none; }
   .refresh-control:disabled { cursor:wait; opacity:.6; }
+  .refresh-link { border-color:transparent; background:transparent; color:var(--muted); font-size:13px; padding:6px 8px; }
+  .refresh-link:hover { border-color:var(--line); background:#faf9f7; color:var(--ink); }
   .refresh-info { flex-basis:100%; font-size:12px; color:var(--muted); }
   .dashboard { display:grid; grid-template-columns:minmax(336px, 408px) minmax(0, 1fr); gap:20px; align-items:start; padding:18px 20px 32px; }
   .dashboard-sidebar { display:grid; gap:12px; min-width:0; }
@@ -93,7 +95,7 @@
   <span class="spacer"></span>
   <span class="meta" id="meta"></span>
   <button id="refresh" class="refresh-control" disabled>⟳ Aktualizovať menu</button>
-  <a id="refresh-link" class="refresh-control" href="https://github.com/lu-kra/lunch-menus/actions/workflows/pages.yml" target="_blank" rel="noopener" hidden>⟳ Aktualizovať menu</a>
+  <a id="refresh-link" class="refresh-control refresh-link" href="https://github.com/lu-kra/lunch-menus/actions/workflows/pages.yml" target="_blank" rel="noopener" hidden>⟳ Aktualizovať menu</a>
   <span class="refresh-info" id="refresh-status" role="status" hidden></span>
 </header>
 <div class="dashboard">
