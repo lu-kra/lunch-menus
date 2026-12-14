@@ -282,6 +282,7 @@ def get_menus(force=False):
     with _lock:
         if not force and _cache["data"] and time.time() - _cache["time"] < CACHE_TTL:
             return _cache["data"]
+        _img_cache.clear()
         with ThreadPoolExecutor(len(RESTAURANTS)) as ex:
             results = list(ex.map(scrape_one, RESTAURANTS))
         data = {"fetchedAt": dt.datetime.now().astimezone().isoformat(timespec="seconds"),

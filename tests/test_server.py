@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import server
 
@@ -36,6 +37,30 @@ class WordPressMenuParserTests(unittest.TestCase):
     def test_missing_main_image_is_reported(self):
         with self.assertRaisesRegex(ValueError, "menu image not found"):
             server.parse_flow("<body><header>Obedové menu</header></body><footer>footer</footer>")
+
+
+class MenuCacheTests(unittest.TestCase):
+    def test_new_scrape_discards_cached_images_but_cached_menu_does_not(self):
+        old_cache = server._cache.copy()
+        old_images = server._img_cache.copy()
+        self.addCleanup(server._cache.update, old_cache)
+        self.addCleanup(server._cache.clear)
+        self.addCleanup(server._img_cache.update, old_images)
+        self.addCleanup(server._img_cache.clear)
+        server._cache.update(time=0, data=None)
+        server._img_cache.clear()
+        with patch.object(server, "RESTAURANTS", [{"id": "test"}]), \
+             patch.object(server, "scrape_one", return_value={"id": "test"}), \
+             patch.object(server.ai, "load_cache", return_value={}), \
+             patch.dict(server.os.environ, {"GEMINI_API_KEY": ""}), \
+             patch.object(server, "fetch", side_effect=[(b"old", "image/jpeg"), (b"new", "image/jpeg")]):
+            self.assertEqual(server.fetch_image("image")[0], b"old")
+            server.get_menus()
+            self.assertEqual(server.fetch_image("image")[0], b"new")
+            server.get_menus()
+            self.assertEqual(server.fetch_image("image")[0], b"new")
+            server.get_menus(force=True)
+            self.assertNotIn("image", server._img_cache)
 
 
 if __name__ == "__main__":

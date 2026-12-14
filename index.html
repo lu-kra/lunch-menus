@@ -18,6 +18,8 @@
   .spacer { flex:1; }
   .meta { font-size:12px; color:var(--muted); }
   #refresh { border:1px solid #ddd; background:#fff; border-radius:8px; padding:6px 10px; cursor:pointer; }
+  #refresh:disabled { cursor:wait; opacity:.6; }
+  .refresh-info { flex-basis:100%; font-size:12px; color:var(--muted); }
   .dashboard { display:grid; grid-template-columns:minmax(336px, 408px) minmax(0, 1fr); gap:20px; align-items:start; padding:18px 20px 32px; }
   .dashboard-sidebar { display:grid; gap:12px; min-width:0; }
   .restaurants { min-width:0; }
@@ -90,7 +92,8 @@
   <input type="search" id="q" placeholder="Hľadať jedlo… (napr. rezeň, kurac)">
   <span class="spacer"></span>
   <span class="meta" id="meta"></span>
-  <button id="refresh" title="Znovu načítať z webov">⟳ Obnoviť</button>
+  <button id="refresh" disabled>⟳ Obnoviť</button>
+  <div class="refresh-info"><span id="refresh-status" role="status"></span> <a id="refresh-workflow" href="https://github.com/lu-kra/lunch-menus/actions/workflows/pages.yml" target="_blank" rel="noopener" hidden>Spustiť aktualizáciu na GitHube</a></div>
 </header>
 <div class="dashboard">
   <aside class="dashboard-sidebar">
@@ -111,6 +114,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const norm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const todayIdx = (new Date().getDay() + 6) % 7;
 let data = null;
+let imageVersion = "";
 let day = todayIdx > 4 ? 4 : todayIdx;
 
 function dateOfWeekday(i) {
@@ -165,7 +169,7 @@ function renderWeekPlan() {
 
 function imgBlock(imgs, hint) {
   return `<div class="imgs">${hint ? `<div class="hint">${esc(hint)}</div>` : ""}${imgs.map(im =>
-    `<a href="${esc(im.full)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(im.src)}" alt="menu"></a>`).join("")}</div>`;
+    `<a href="${esc(im.full)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(im.src + (im.src.includes("?") ? "&" : "?") + "v=" + imageVersion)}" alt="menu"></a>`).join("")}</div>`;
 }
 
 // ---- AI fitness tip: it.ai = {kcal, protein, carbs, fat, fiber, fried, sweet, note} estimated by Gemini
@@ -258,18 +262,37 @@ function render() {
 }
 
 async function load(refresh) {
-  $("#meta").textContent = "Načítavam…";
+  const button = $("#refresh"), status = $("#refresh-status");
+  if (button.dataset.loading) return;
+  button.dataset.loading = "1";
+  button.disabled = true;
+  status.textContent = "Načítavam…";
   try {
-    const res = await fetch("menus.json" + (refresh ? "?refresh=1" : `?t=${Date.now()}`), {cache: "no-store"});
-    data = await res.json();
-    $("#refresh").style.display = data.static ? "none" : "";
+    const force = refresh && data && !data.static;
+    const res = await fetch("menus.json" + (force ? "?refresh=1" : `?t=${Date.now()}`), {cache: "no-store"});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const next = await res.json();
+    if (!Array.isArray(next.restaurants) || !next.fetchedAt || Number.isNaN(new Date(next.fetchedAt).getTime())) {
+      throw new Error("Neplatné údaje menu");
+    }
+    data = next;
+    imageVersion = Date.now().toString();
+    button.textContent = data.static ? "⟳ Načítať publikované menu" : "⟳ Obnoviť z webov";
+    button.title = data.static ? "Načítať poslednú publikovanú verziu" : "Znovu načítať menu z webov reštaurácií";
+    $("#refresh-workflow").hidden = !data.static;
     const f = new Date(data.fetchedAt);
-    $("#meta").textContent = "Aktualizované " + (f.toDateString() === new Date().toDateString() ? "" : f.toLocaleDateString("sk-SK") + " ")
+    $("#meta").textContent = "Zdroje skontrolované " + (f.toDateString() === new Date().toDateString() ? "" : f.toLocaleDateString("sk-SK") + " ")
       + f.toLocaleTimeString("sk-SK", {hour: "2-digit", minute: "2-digit"});
     render();
+    status.textContent = data.static
+      ? "Načítaná posledná publikovaná verzia. Nové menu sa získava automaticky; tlačidlo nespustí kontrolu reštaurácií."
+      : (refresh ? "Zdroje boli znovu skontrolované." : "");
   } catch (e) {
-    $("#meta").textContent = "";
-    $("#list").innerHTML = `<div class="err">Chyba pri načítaní: ${esc(e.message)}</div>`;
+    status.textContent = `Nepodarilo sa načítať menu: ${e.message}`;
+    if (!data) $("#list").innerHTML = `<div class="err">Chyba pri načítaní: ${esc(e.message)}</div>`;
+  } finally {
+    delete button.dataset.loading;
+    button.disabled = false;
   }
 }
 

@@ -26,6 +26,10 @@ Python 3 only, no dependencies. The server scrapes the sites (cached for 20 minu
 - Liptov 1713's permanent offer is shown alongside the daily menu.
 - Click a dish to mark it as your pick for that day (saved in the browser); the weekly plan summarizes Mon–Fri and remains separate across weeks.
 - A yellow warning appears when a restaurant hasn't published the current week's menu yet.
+- The timestamp shows when restaurant sources were last checked. On GitHub Pages, **⟳ Načítať
+  publikované menu** reloads the latest published data; it does not start a new scrape. The link
+  beside it opens the workflow, where someone with permission can select **Run workflow** to
+  scrape and deploy a new version. Sign in to GitHub first; deployment may take several minutes.
 - **💪 AI tip pre fitness** – the healthiest dish of each restaurant for a gym-goer (see below).
 
 ## Hosting (GitHub Pages)
@@ -35,6 +39,8 @@ The workflow `.github/workflows/pages.yml` deploys it on every push to `main`, o
 at 05:17, 08:17, 10:17, 14:17 and 17:17 UTC, including weekends. In Slovakia these times are
 06:17, 09:17, 11:17, 15:17 and 18:17 in winter, or one hour later in summer. GitHub may delay
 scheduled runs. An overlapping run does not cancel a deployment already in progress.
+GitHub Pages is static, so a browser cannot securely trigger a scrape by itself without an
+authenticated backend or exposing credentials.
 
 ## AI fitness tips (Google Gemini, free tier)
 
