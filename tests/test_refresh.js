@@ -40,6 +40,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 test("static refresh control links to the GitHub workflow", async () => {
   const app = setup([ok(payload(true)), ok(payload(true))]);
   await settle();
+  assert.match(html, /\.refresh-control\[hidden\]\s*\{\s*display:\s*none\s*;/);
   assert.equal(app.element("#refresh").hidden, true);
   assert.equal(app.element("#refresh-link").hidden, false);
   assert.match(html, /id="refresh-link"[^>]+href="https:\/\/github\.com\/lu-kra\/lunch-menus\/actions\/workflows\/pages\.yml"[^>]*>⟳ Aktualizovať menu/);
